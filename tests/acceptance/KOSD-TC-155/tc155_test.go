@@ -51,7 +51,7 @@ func TestTC155PackageStructure(t *testing.T) {
 		fields = append(fields, field)
 	}
 	sort.Strings(fields)
-	want := []string{"config", "contributions", "dependencies", "frameworkVersion", "id", "permissions", "status", "uninstallRetention", "version"}
+	want := []string{"configuration", "contributions", "dependencies", "frameworkVersion", "identifier", "permissions", "retention", "version"}
 	if len(fields) != len(want) {
 		t.Fatalf("manifest fields = %v, want the closed set %v", fields, want)
 	}
@@ -65,8 +65,8 @@ func TestTC155PackageStructure(t *testing.T) {
 	// ships are the same contributions: one table produces both, so the visible
 	// items cannot drift from the packaged ones (C-17, C-18).
 	activated := fixtures.DeclarationMap(t)
-	if declared["id"] != activated["identifier"] {
-		t.Fatalf("package id = %v, want %v", declared["id"], activated["identifier"])
+	if declared["identifier"] != activated["identifier"] {
+		t.Fatalf("package identifier = %v, want %v", declared["identifier"], activated["identifier"])
 	}
 	if declared["version"] != activated["version"] || declared["frameworkVersion"] != activated["frameworkVersion"] {
 		t.Fatalf("package version pair = %v/%v, want %v/%v",
@@ -87,6 +87,37 @@ func TestTC155PackageStructure(t *testing.T) {
 		if !sameJSON(t, shipped[class], loaded[class]) {
 			t.Fatalf("packaged %q contribution = %v, want the activated one %v", class, shipped[class], loaded[class])
 		}
+	}
+}
+
+// TestTC155PackagedManifestParsesInKernel reads manifest.json back out of the
+// built archive and parses it with the kernel's own parser, which rejects every
+// field the framework does not fix (KOSD-C-17, KOSD-C-18). The packaged
+// declaration must carry the contributions the product ships.
+func TestTC155PackagedManifestParsesInKernel(t *testing.T) {
+	_, archive, err := kossettings.Build(nil)
+	if err != nil {
+		t.Fatalf("build the extension package: %v", err)
+	}
+	declaration, err := extension.Parse(manifestOf(t, archive))
+	if err != nil {
+		t.Fatalf("the kernel rejects the packaged manifest: %v", err)
+	}
+	if declaration.Identifier != kossettings.Identifier {
+		t.Fatalf("packaged identifier = %q, want %q", declaration.Identifier, kossettings.Identifier)
+	}
+	if len(declaration.Contributions.Pages) == 0 {
+		t.Fatal("the packaged declaration carries no page contribution")
+	}
+	if len(declaration.Contributions.Settings) == 0 {
+		t.Fatal("the packaged declaration carries no setting contribution")
+	}
+	wanted := kossettings.Declaration()
+	if !sameJSON(t, declaration.Contributions.Pages, wanted.Contributions.Pages) {
+		t.Fatalf("packaged pages = %v, want the product's %v", declaration.Contributions.Pages, wanted.Contributions.Pages)
+	}
+	if !sameJSON(t, declaration.Contributions.Settings, wanted.Contributions.Settings) {
+		t.Fatalf("packaged settings = %v, want the product's %v", declaration.Contributions.Settings, wanted.Contributions.Settings)
 	}
 }
 
@@ -164,13 +195,12 @@ func TestTC155FirstPartyAndThirdPartyShareThePackageStructure(t *testing.T) {
 		t.Fatalf("build the product package: %v", err)
 	}
 	_, thirdParty, err := packaging.Pack(map[string]any{
-		"id": "third-party-demo", "version": "1.0.0", "frameworkVersion": ">=1.0 <2.0",
-		"contributions":      map[string]any{"pages": []any{map[string]any{"id": "demo"}}},
-		"dependencies":       map[string]any{},
-		"permissions":        map[string]any{},
-		"config":             map[string]any{},
-		"status":             map[string]any{},
-		"uninstallRetention": map[string]any{},
+		"identifier": "third-party-demo", "version": "1.0.0", "frameworkVersion": ">=1.0 <2.0",
+		"contributions": map[string]any{"pages": []any{map[string]any{"id": "demo"}}},
+		"dependencies":  map[string]any{},
+		"permissions":   []any{},
+		"configuration": map[string]any{},
+		"retention":     []any{},
 	}, nil)
 	if err != nil {
 		t.Fatalf("pack the third-party declaration: %v", err)
@@ -228,6 +258,36 @@ func entriesOf(t *testing.T, archive []byte) []string {
 		entries = append(entries, header.Name)
 	}
 	return entries
+}
+
+// manifestOf returns the manifest.json entry of the package archive.
+func manifestOf(t *testing.T, archive []byte) []byte {
+	t.Helper()
+	reader, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		t.Fatalf("open the package archive: %v", err)
+	}
+	defer reader.Close()
+	tarReader := tar.NewReader(reader)
+	for {
+		header, err := tarReader.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("read the package archive: %v", err)
+		}
+		if header.Name != packaging.ManifestEntry {
+			continue
+		}
+		content, err := io.ReadAll(tarReader)
+		if err != nil {
+			t.Fatalf("read the packaged manifest: %v", err)
+		}
+		return content
+	}
+	t.Fatalf("the package carries no %q entry", packaging.ManifestEntry)
+	return nil
 }
 
 // sameJSON compares two decoded JSON values by their canonical encoding.

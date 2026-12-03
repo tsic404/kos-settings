@@ -3,7 +3,7 @@ module github.com/tsic404/kos-settings
 go 1.26.0
 
 require (
-	github.com/tsic404/kos-sdk v0.0.0-20261105095206-0a281eb1d790
+	github.com/tsic404/kos-sdk v0.0.0-20261126125815-090da85139bf
 	github.com/tsic404/kosd v0.0.0-20261111055548-4c6df9359fd5
 	k8s.io/api v0.37.1
 	k8s.io/apimachinery v0.37.1
