@@ -34,22 +34,21 @@ func Manifest() (map[string]any, error) {
 		contributions["settings"] = settings
 	}
 	return map[string]any{
-		"id":               declaration.Identifier,
+		"identifier":       declaration.Identifier,
 		"version":          declaration.Version,
 		"frameworkVersion": declaration.FrameworkVersion,
 		"contributions":    contributions,
 		"dependencies":     map[string]any{},
-		"permissions":      map[string]any{},
-		"config":           map[string]any{},
-		"status":           map[string]any{},
-		"uninstallRetention": map[string]any{
-			// The written values survive an uninstall and the page does not:
-			// KOSD-C-23 keeps a component's written values under the declared
-			// retention, and a page holds no data of its own.
-			"contributions": map[string]any{
-				"pages":    "delete",
-				"settings": "retain",
-			},
+		// Empty is the declared form: this product asks for no permission and
+		// carries no configuration structure.
+		"permissions":   []any{},
+		"configuration": map[string]any{},
+		// The written values survive an uninstall and the page does not:
+		// KOSD-C-23 keeps a component's written values under the declared
+		// retention, and a page holds no data of its own.
+		"retention": []any{
+			map[string]any{"resource": "pages", "keep": false},
+			map[string]any{"resource": "settings", "keep": true},
 		},
 	}, nil
 }
