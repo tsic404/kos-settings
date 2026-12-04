@@ -33,6 +33,8 @@ const NO_ENTRY_BY_ROLE = "当前角色只读，无修改入口";
 const NO_ENTRY = "该项只读，无修改入口";
 const CHANGE = "修改";
 const SAVE = "保存";
+const GROUP_BACK = "返回分组";
+const NOT_CONFIGURED = "未配置";
 
 // escapeHtml encodes a value for text and attribute positions alike, so a
 // cluster object value can never inject markup into the page.
@@ -142,32 +144,34 @@ export function entryPath(path, values) {
   return filled;
 }
 
-// renderSettingsPage renders the whole settings page: the cluster and node
-// groups item by item, then the page actions the role's projection declares.
-export function renderSettingsPage(page) {
+// renderSettingsPage renders the whole settings page. A wide window keeps the
+// cluster and node groups on one page; a narrow window shows the group list and
+// one group at a time, so both groups and their current values stay reachable
+// and the reader can return to the list (DASH-C-80, SETTINGS-C-73). The view is
+// the browser's state, so the document stays a pure function of the projection
+// and the view it is rendered for (KOSD-C-53).
+export function renderSettingsPage(page, view) {
   const items = Array.isArray(page.items) ? page.items : [];
-  const counts = new Map(GROUPS.map((group) => [group.id, 0]));
-  for (const item of items) {
-    const group = groupOf(item.id);
-    counts.set(group, counts.get(group) + 1);
-  }
-  const sections = GROUPS.map((group) => {
-    const members = items.filter((item) => groupOf(item.id) === group.id);
-    if (members.length === 0) return "";
-    return `
-<section class="settings-group" data-group="${group.id}">
-  <h2 class="group-title">${escapeHtml(group.title)}<span class="group-count">${members.length} 项</span></h2>
-  ${members.map(renderItem).join("")}
-</section>`;
-  }).join("");
-  const summary = GROUPS.filter((group) => counts.get(group.id) > 0)
-    .map((group) => `${group.title} ${counts.get(group.id)} 项`)
-    .join(" · ");
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    members: items.filter((item) => groupOf(item.id) === group.id),
+  })).filter((group) => group.members.length > 0);
+  const summary = groups.map((group) => `${group.title} ${group.members.length} 项`).join(" · ");
   const banner = page.banner ? renderBanner(page.banner) : "";
   const readOnly = page.readOnly
     ? `<p class="page-readonly" data-page-readonly>只读：${escapeHtml(page.readOnlyReason || "本页只提供读取")}</p>`
     : "";
   const actions = page.readOnly ? "" : renderPageActions(page, items);
+  const narrow = Boolean(view && view.narrow);
+  const selected = narrow ? groups.find((group) => group.id === view.group) : null;
+  let body = "";
+  if (!narrow) {
+    body = groups.map(renderGroup).join("");
+  } else if (selected) {
+    body = `<button type="button" class="group-back" data-action="group-back">${GROUP_BACK}</button>${renderGroup(selected)}`;
+  } else {
+    body = renderGroupNav(groups);
+  }
   return `<section class="settings-page" data-page="settings">
   <header class="page-head">
     <h1>${escapeHtml(page.title || "系统设置")}</h1>
@@ -175,9 +179,34 @@ export function renderSettingsPage(page) {
   </header>
   ${banner}
   ${readOnly}
-  ${sections}
+  ${body}
   ${actions}
 </section>`;
+}
+
+// renderGroup renders one group's items under its title.
+function renderGroup(group) {
+  return `
+<section class="settings-group" data-group="${group.id}">
+  <h2 class="group-title">${escapeHtml(group.title)}<span class="group-count">${group.members.length} 项</span></h2>
+  ${group.members.map(renderItem).join("")}
+</section>`;
+}
+
+// renderGroupNav renders the narrow window's group list: every group the
+// projection carries, so the narrower layout drops no group (C-73).
+function renderGroupNav(groups) {
+  const entries = groups
+    .map(
+      (group) =>
+        `<li><button type="button" class="group-link" data-group-link="${group.id}">${escapeHtml(group.title)}<span class="group-count">${group.members.length} 项</span></button></li>`,
+    )
+    .join("");
+  return `
+<nav class="group-nav" data-group-nav>
+  <h2 class="group-title">分组</h2>
+  <ul class="group-list">${entries}</ul>
+</nav>`;
 }
 
 export function renderBanner(banner) {
@@ -189,18 +218,22 @@ export function renderBanner(banner) {
 // renderItem renders one item: its label, the source type that judges it, the
 // current value, and exactly one of the modification entry or the reason no
 // entry exists. An item the role cannot modify carries an action but no entry,
-// which reads as read-only rather than as an error (KOSD-C-59).
+// which reads as read-only rather than as an error (KOSD-C-59). An optional
+// item the projection offers an entry for but holds no value for reads as
+// unconfigured rather than as missing data (C-73), and a reason the value
+// already states is not repeated below it.
 function renderItem(item) {
   const source = item.source || "";
   const entry = item.entry;
-  const display = formatValue(item.value);
+  const unset = Boolean(entry) && (item.value === "" || item.value === null || item.value === undefined);
+  const display = unset ? NOT_CONFIGURED : formatValue(item.value);
   const stale = item.stale ? `<span class="stale" data-stale>数据已陈旧</span>` : "";
   let access = "";
   if (entry) {
     access = renderEntry(item);
-  } else if (item.reason) {
+  } else if (item.reason && !display.includes(item.reason)) {
     access = `<p class="item-reason" data-reason>${escapeHtml(item.reason)}</p>`;
-  } else {
+  } else if (!item.reason) {
     access = `<p class="item-readonly" data-readonly>${item.action ? NO_ENTRY_BY_ROLE : NO_ENTRY}</p>`;
   }
   return `
