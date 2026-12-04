@@ -173,6 +173,66 @@ body {
   font-size: 13px;
 }
 
+/* The narrow window shows the group list and one group at a time; the list and
+   the back control keep every group and its current value reachable
+   (DASH-C-80, SETTINGS-C-73). */
+.group-nav {
+  margin-top: 24px;
+}
+
+.group-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.group-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-link:hover {
+  border-color: var(--accent);
+}
+
+.group-back {
+  margin-top: 24px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  padding: 4px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 720px is the same bound the browser entry uses to pick the group view. */
+@media (max-width: 720px) {
+  .settings-root {
+    padding: 16px 12px 40px;
+  }
+
+  .item-entry {
+    align-items: stretch;
+  }
+
+  .item-field {
+    flex: 1 1 100%;
+  }
+}
+
 .banner,
 .page-readonly {
   margin: 12px 0 0;
