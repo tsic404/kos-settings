@@ -2,8 +2,8 @@
 
 KOS 系统应用项目：设置与成员扩展包 — 集群与节点设置、维护窗口、成员与角色入口。
 
-- 设计：`tsic/kos-design` 仓的 `kos-settings/`（`01-scope.md`、`02-contracts.md` SETTINGS-C-36、`03-acceptance.md`）
-- 设计依据：`tsic/kos-design@a641b403619efcf957e4220053e89d61ba00c8d2`
+- 设计：`tsic/kos-design` 仓的 `kos-settings/`（`01-scope.md`、`design/contracts.md` SETTINGS-C-36、`verification/criteria.md`）
+- 设计依据：`tsic/kos-design@96d119fe8e44c35b79f1d4a148cb7d5ffbaf0e2a`
 - 交付物：经 kos-sdk 打包的扩展包（KOSD-C-17、KOSD-C-18）；本产品是系统应用扩展，不是独立进程（KOSD ADR-033）
 
 ## 边界
@@ -25,12 +25,8 @@ KOS 系统应用项目：设置与成员扩展包 — 集群与节点设置、�
 | `pkg/kossettings/manifest.go` | 同一份声明生成的 kos-sdk 清单：KOSD-C-18 的封闭字段集合 | SDK-C-3 |
 | `pkg/kossettings/package.go` | 经 kos-sdk 打包：清单、UI 资产与包摘要 | SDK-C-4、KOSD-C-17 |
 | `cmd/kos-settings-pack/` | 打包入口：写出扩展包与摘要 | KOSD-C-17 |
-| `tests/acceptance/SETTINGS-TC-1/` | 用户页三项的来源、写入入口按角色与行所有者收敛、数据库不可用给原因、页面随组件消失 | SETTINGS-AC-1、SETTINGS-TC-1 |
-| `tests/acceptance/SETTINGS-TC-62/` | 设置页两组的项、来源类型与修改入口 | SETTINGS-AC-31、SETTINGS-TC-62 |
-| `tests/acceptance/SETTINGS-TC-135/` | 资源占用的四态：完整样本、空样本集、缺一个节点样本、未接入指标源；容量在四态都可读，页面把不可用的用量项渲染成原因且不带用量 | SETTINGS-AC-64、SETTINGS-TC-135 |
-| `tests/acceptance/SETTINGS-TC-139/` | 维护窗口未配置→保存→读回、缺样本时容量可读且用量给原因、只读行给原因、窄窗返回分组后仍读到当前值、Member 的可见性行按所有者可写（Go 读模型与浏览器渲染两半） | SETTINGS-AC-66、SETTINGS-TC-139 |
-| `tests/acceptance/SETTINGS-TC-138/` | 来源类型唯一：对象源随对象、数据库源随数据库、不可用给原因 | SETTINGS-AC-31、SETTINGS-TC-138 |
-| `tests/acceptance/KOSD-TC-155/` | 单独装载、卸载与重装；包结构与摘要；其余产品与内核对象不受影响 | KOSD-AC-72、KOSD-TC-155 |
+| `tests/unit/` | 迁移后的单测：声明、集群与节点读模型、打包与资产、用户页、两个浏览器入口 | SETTINGS-AC-1、SETTINGS-AC-31、SETTINGS-AC-64、SETTINGS-AC-65、SETTINGS-AC-66、KOSD-AC-72 |
+| `tests/integration/` | 页壳角色裁剪、安装/卸载/重装与摘要门禁、设置域写后读回等需要进程组合的证据 | SETTINGS-AC-31、SETTINGS-AC-66、KOSD-AC-72 |
 
 设置页是服务端数据投影（KOSD-C-22、KOSD-C-53）：页面外壳按声明的来源类型读取每一项，本仓提供声明、读模型与页面资源。
 前端资源位于 `assets/settings/`，按 `assets/<path>` 入包并计入摘要：`index.html` 是入口文档，`app.js` 读取页面投影并提交声明的写入，`render.js` 逐项渲染当前值、来源类型、入口与不可修改原因，`settings.css` 提供样式。
@@ -44,8 +40,9 @@ KOS 系统应用项目：设置与成员扩展包 — 集群与节点设置、�
 
 ```sh
 make lint        # gofmt 检查 + go vet + 前端模块语法检查
-make test        # 单元与验收用例（Go 与 Node）
-make acceptance  # 只跑 tests/acceptance/（Go 与 Node），-v
+make test        # 单测（Go 与 Node）
+make coverage    # 覆盖率门禁：Go 语句 + Node 行，缺源即失败
+make integration # 需要页壳/装配的契约用例
 make pack        # 写出 dist/kos-settings.tar 与 dist/kos-settings.tar.digest
 ```
 

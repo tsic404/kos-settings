@@ -2,8 +2,8 @@ name: CI
 
 # The check a pull request can show before it is merged. The steps mirror the
 # Makefile entry points one to one: formatting, vet and the browser modules'
-# syntax check run on their own, then the unit and acceptance cases run with
-# the browser shell's tests alongside.
+# syntax check run on their own, then the unit tests with their coverage gate
+# and the contract-level integration cases.
 
 on:
   pull_request:
@@ -38,8 +38,12 @@ jobs:
       - name: Format, vet and syntax check
         run: make lint
 
-      - name: Unit and acceptance tests
-        run: make test
+      - name: Unit tests
+        run: make unit
 
-      - name: Acceptance suite
-        run: make acceptance
+      - name: Coverage gates
+        run: make coverage
+
+      - name: Contract integration cases
+        run: make integration
+

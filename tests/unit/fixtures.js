@@ -1,21 +1,15 @@
-// The page projections the browser half of SETTINGS-TC-139 renders, shaped the
-// way the control plane answers GET /api/v1/pages/settings and
-// GET /api/v1/pages/users (SETTINGS-C-36, SETTINGS-C-1). Both settings groups
-// arrive in one read; the window row is the database item the Owner writes; the
-// node group carries capacity for two nodes while the metric source leaves one
-// node out; the Member's visibility rows carry the application it owns and the
-// application it may only see (SETTINGS-AC-66, SETTINGS-C-71, SETTINGS-C-72).
+// Projection shapes the control plane answers for the two browser pages,
+// trimmed to the session's role the way the rendered pages judge them
+// (SETTINGS-C-1, SETTINGS-C-36, KOSD-C-59). They mirror the projection the
+// control plane serves without importing the old fixtures, so a unit case owns
+// its own data.
 
 export const OBSERVED_AT = "2026-03-01T12:00:00Z";
-
-// WINDOW is the legal weekly period the Owner saves, the value shape
-// SETTINGS-C-72 settles on.
 export const WINDOW = "Sun 02:00-04:00,Wed 01:00-02:30";
-
 export const OBSERVED_REASON = "该项由 kos-settings 按集群事实读取，用户不能修改";
-export const NODE_CONFIGURATION_REASON =
-  "该项是节点主机的配置（如资源预留），不在对象模型内，KOS 不提供读取或修改";
+export const NODE_CONFIGURATION_REASON = "该项是节点主机的配置（如资源预留），不在对象模型内，KOS 不提供读取或修改";
 export const MISSING_SAMPLE_REASON = "资源指标缺少节点样本：node-b";
+export const DATABASE_REASON = "控制面数据库不可用，成员与角色暂不可读";
 
 const WINDOW_ENTRY = { method: "PUT", path: "/api/v1/settings/cluster-maintenance-window" };
 const MEMBER_ENTRY = { method: "PUT", path: "/api/v1/accounts/{username}" };
@@ -28,7 +22,7 @@ const NODE_CAPACITY = [
   { name: "node-b", cpu: "2", memory: "4Gi" },
 ];
 
-function item({ id, label, source, value, action = "", entry, reason = OBSERVED_REASON }) {
+function settingsItem({ id, label, source, value, action = "", entry, reason = OBSERVED_REASON }) {
   return {
     id,
     label,
@@ -42,9 +36,9 @@ function item({ id, label, source, value, action = "", entry, reason = OBSERVED_
   };
 }
 
-// settingsPage is the whole settings page for one window value: the twenty
-// items SETTINGS-C-36 declares, the cluster group first, the node group second.
-function settingsPage(windowValue) {
+// buildSettingsPage renders the twenty items SETTINGS-C-36 declares for one
+// maintenance-window value, in the cluster-then-node order the page keeps.
+export function buildSettingsPage(windowValue) {
   return {
     id: "settings",
     title: "系统设置",
@@ -54,7 +48,7 @@ function settingsPage(windowValue) {
     readOnlyReason: "",
     sources: ["object", "computed", "database", "metric", "read"],
     items: [
-      item({
+      settingsItem({
         id: "cluster-nodes-and-roles",
         label: "节点与角色",
         source: "object",
@@ -63,27 +57,27 @@ function settingsPage(windowValue) {
           { name: "node-b", roles: ["worker"] },
         ],
       }),
-      item({
+      settingsItem({
         id: "cluster-system-components",
         label: "系统组件",
         source: "object",
         value: [{ name: "kosd", phase: "running", health: "healthy" }],
       }),
-      item({
+      settingsItem({
         id: "cluster-network-and-storage",
         label: "网络与存储能力",
         source: "object",
         value: [{ name: "default", capabilities: ["Network", "Storage"] }],
       }),
-      item({ id: "cluster-version", label: "集群版本", source: "computed", value: { version: "v1.1.0" } }),
-      item({
+      settingsItem({ id: "cluster-version", label: "集群版本", source: "computed", value: { version: "v1.1.0" } }),
+      settingsItem({
         id: "cluster-capabilities",
         label: "已装能力",
         source: "object",
         value: [{ provider: "default", capability: "Network", version: "v1" }],
       }),
-      item({ id: "cluster-health", label: "集群健康", source: "computed", value: { health: "healthy", reasons: [] } }),
-      item({
+      settingsItem({ id: "cluster-health", label: "集群健康", source: "computed", value: { health: "healthy", reasons: [] } }),
+      settingsItem({
         id: "cluster-maintenance-window",
         label: "集群级策略（维护窗口）",
         source: "database",
@@ -92,7 +86,7 @@ function settingsPage(windowValue) {
         entry: WINDOW_ENTRY,
         reason: "",
       }),
-      item({
+      settingsItem({
         id: "cluster-allocatable",
         label: "可分配容量",
         source: "object",
@@ -104,13 +98,13 @@ function settingsPage(windowValue) {
           })),
         },
       }),
-      item({
+      settingsItem({
         id: "cluster-usage",
         label: "实测用量",
         source: "metric",
         value: { available: false, reason: MISSING_SAMPLE_REASON },
       }),
-      item({
+      settingsItem({
         id: "node-identity",
         label: "身份与标签",
         source: "object",
@@ -119,7 +113,7 @@ function settingsPage(windowValue) {
           { name: "node-b", labels: { zone: "b" } },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-status",
         label: "状态",
         source: "object",
@@ -128,7 +122,7 @@ function settingsPage(windowValue) {
           { name: "node-b", ready: true, schedulable: true },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-scheduling-constraints",
         label: "调度约束",
         source: "object",
@@ -137,7 +131,7 @@ function settingsPage(windowValue) {
           { name: "node-b", taints: [], schedulable: true },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-devices",
         label: "设备清单",
         source: "object",
@@ -146,7 +140,7 @@ function settingsPage(windowValue) {
           { name: "node-b", devices: 0, occupied: 0 },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-provider-status",
         label: "节点级 Provider 状态",
         source: "object",
@@ -155,19 +149,19 @@ function settingsPage(windowValue) {
           { name: "node-b", providers: [] },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-allocatable",
         label: "可分配容量",
         source: "object",
         value: NODE_CAPACITY.map((node) => ({ ...node })),
       }),
-      item({
+      settingsItem({
         id: "node-usage",
         label: "实测用量",
         source: "metric",
         value: { available: false, reason: MISSING_SAMPLE_REASON },
       }),
-      item({
+      settingsItem({
         id: "node-maintenance-state",
         label: "不可调度状态",
         source: "object",
@@ -176,7 +170,7 @@ function settingsPage(windowValue) {
           { name: "node-b", unschedulable: false },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-maintenance-affected-apps",
         label: "维护受影响的应用",
         source: "computed",
@@ -185,7 +179,7 @@ function settingsPage(windowValue) {
           { name: "node-b", apps: [] },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-maintenance-origin",
         label: "维护归属",
         source: "database",
@@ -194,7 +188,7 @@ function settingsPage(windowValue) {
           { name: "node-b", origin: "none" },
         ],
       }),
-      item({
+      settingsItem({
         id: "node-level-configuration",
         label: "节点级配置（资源预留等）",
         source: "read",
@@ -204,19 +198,25 @@ function settingsPage(windowValue) {
     ],
     actions: [
       { id: "set-cluster-maintenance-window", entry: WINDOW_ENTRY },
-      { id: "start-node-maintenance", entry: { method: "POST", path: "/api/v1/node-maintenance?node={node}&downtime={downtime}" } },
+      {
+        id: "start-node-maintenance",
+        entry: { method: "POST", path: "/api/v1/node-maintenance?node={node}&downtime={downtime}" },
+      },
       { id: "restore-node-maintenance", entry: { method: "DELETE", path: "/api/v1/node-maintenance/{node}" } },
     ],
   };
 }
 
-// unwrittenSettingsPage is the page from the start: the window row exists, is
-// writable, and holds no value (C-72, C-73).
-export const unwrittenSettingsPage = settingsPage("");
+export const unwrittenSettingsPage = buildSettingsPage("");
+export const savedSettingsPage = buildSettingsPage(WINDOW);
 
-// savedSettingsPage is the same read after the Owner saved WINDOW and the
-// metric source kept covering node-a alone (C-71, C-72).
-export const savedSettingsPage = settingsPage(WINDOW);
+// memberSettingsPage is the same read trimmed to a Member: the server omits
+// every entry and every action, so the window row is read-only by role.
+export const memberSettingsPage = {
+  ...savedSettingsPage,
+  items: savedSettingsPage.items.map(({ entry: _entry, ...item }) => item),
+  actions: [],
+};
 
 const MEMBERS = [
   { username: "alice", role: "Owner" },
@@ -224,30 +224,42 @@ const MEMBERS = [
   { username: "carol", role: "Guest", disabled: true },
 ];
 
-// VISIBILITY_ROWS are the applications a Member may see: the one it owns and
-// the one that names it, which it may read but not write (KOSD-C-59). The
-// application outside its visibility is absent from the projection.
-const MEMBER_VISIBILITY_ROWS = [
-  { namespace: "default", name: "mine", members: [], allowGuests: false, writable: true },
-  { namespace: "default", name: "shared", members: ["bob"], allowGuests: false, writable: false },
+const OWNER_VISIBILITY_ROWS = [
+  { namespace: "default", name: "blog", members: [], allowGuests: true, writable: true },
+  { namespace: "default", name: "shop", members: ["bob", "carol"], allowGuests: false, writable: true },
 ];
 
-const OWNER_VISIBILITY_ROWS = [
-  { namespace: "default", name: "mine", members: [], allowGuests: false, writable: true },
-  { namespace: "default", name: "shared", members: ["bob"], allowGuests: false, writable: true },
-  { namespace: "default", name: "private", members: [], allowGuests: false, writable: true },
+const MEMBER_VISIBILITY_ROWS = [
+  { namespace: "default", name: "shared", members: ["bob"], allowGuests: false, writable: false },
+  { namespace: "default", name: "shop", members: ["bob", "carol"], allowGuests: false, writable: true },
+];
+
+const MEMBER_ONLY_READABLE_ROWS = [
+  { namespace: "default", name: "shared", members: ["bob"], allowGuests: false, writable: false },
+  { namespace: "default", name: "shop", members: ["bob", "carol"], allowGuests: false, writable: false },
 ];
 
 const OWNED_OBJECTS = [
-  { kind: "Application", namespace: "default", name: "mine", owner: "member" },
-  { kind: "Application", namespace: "default", name: "shared", owner: "owner" },
-  { kind: "Volume", namespace: "default", name: "data", owner: "member" },
+  { kind: "Application", namespace: "default", name: "blog", owner: "alice" },
+  { kind: "Application", namespace: "default", name: "shop", owner: "bob" },
+  { kind: "Volume", namespace: "default", name: "data", owner: "alice" },
 ];
 
-// usersPage is the user page for one session: an item the role may not write
-// carries its action but no entry, exactly as the control plane trims the
-// projection (SETTINGS-C-1, KOSD-C-59).
-function usersPage({ visibilityRows, entryByItem }) {
+function usersItem({ id, label, source, value, action = "", entry, reason = "" }) {
+  return {
+    id,
+    label,
+    source,
+    value,
+    observedAt: OBSERVED_AT,
+    stale: false,
+    action,
+    reason,
+    ...(entry ? { entry } : {}),
+  };
+}
+
+export function makeUsersPage({ visibilityRows, membersEntry, ownersEntry }) {
   return {
     id: "users",
     title: "用户",
@@ -255,47 +267,87 @@ function usersPage({ visibilityRows, entryByItem }) {
     readOnly: false,
     sources: ["database", "object"],
     items: [
-      item({
+      usersItem({
         id: "users-members-and-roles",
         label: "成员与角色",
         source: "database",
         value: MEMBERS,
         action: "set-member-role",
-        entry: entryByItem.members ? MEMBER_ENTRY : undefined,
-        reason: "",
+        entry: membersEntry ? MEMBER_ENTRY : undefined,
       }),
-      item({
+      usersItem({
         id: "users-app-visibility",
         label: "应用可见性",
         source: "object",
         value: visibilityRows,
         action: "set-app-visibility",
         entry: VISIBILITY_ENTRY,
-        reason: "",
       }),
-      item({
+      usersItem({
         id: "users-app-and-volume-owners",
         label: "应用与卷所有者",
         source: "object",
         value: OWNED_OBJECTS,
         action: "transfer-owner",
-        entry: entryByItem.owners ? OWNER_ENTRY : undefined,
-        reason: "",
+        entry: ownersEntry ? OWNER_ENTRY : undefined,
       }),
     ],
     actions: [],
   };
 }
 
-// memberUsersPage is a Member's page: the visibility entry is declared for the
-// role, and each row carries whether this session writes it (KOSD-C-59).
-export const memberUsersPage = usersPage({
-  visibilityRows: MEMBER_VISIBILITY_ROWS,
-  entryByItem: { members: false, owners: false },
+export const ownerUsersPage = makeUsersPage({
+  visibilityRows: OWNER_VISIBILITY_ROWS,
+  membersEntry: true,
+  ownersEntry: true,
 });
 
-// ownerUsersPage is an Owner's page: every row and every item is writable.
-export const ownerUsersPage = usersPage({
-  visibilityRows: OWNER_VISIBILITY_ROWS,
-  entryByItem: { members: true, owners: true },
+export const memberOwnerUsersPage = makeUsersPage({
+  visibilityRows: MEMBER_VISIBILITY_ROWS,
+  membersEntry: false,
+  ownersEntry: false,
 });
+
+export const memberUsersPage = makeUsersPage({
+  visibilityRows: MEMBER_ONLY_READABLE_ROWS,
+  membersEntry: false,
+  ownersEntry: false,
+});
+
+export const guestUsersPage = makeUsersPage({
+  visibilityRows: [{ namespace: "default", name: "blog", members: [], allowGuests: true, writable: false }],
+  membersEntry: false,
+  ownersEntry: false,
+});
+
+export const databaseDownUsersPage = {
+  ...ownerUsersPage,
+  items: ownerUsersPage.items.map((item) =>
+    item.id === "users-members-and-roles"
+      ? { ...item, value: { available: false, reason: DATABASE_REASON } }
+      : item,
+  ),
+};
+
+export const storedApplication = {
+  apiVersion: "kos.gokos.dev/v1",
+  kind: "Application",
+  metadata: {
+    name: "shop",
+    namespace: "default",
+    resourceVersion: "42",
+    labels: { "kos.gokos.dev/managed-by": "kos" },
+  },
+  spec: {
+    definitionRef: "shop",
+    owner: "bob",
+    visibility: { members: ["bob", "carol"], allowGuests: false },
+  },
+  status: { phase: "Ready" },
+};
+
+export function projectionOf(object) {
+  return { ref: { kind: object.kind, name: object.metadata.name }, observedAt: OBSERVED_AT, stale: false, object };
+}
+
+export { MEMBER_ENTRY, VISIBILITY_ENTRY, OWNER_ENTRY, MEMBERS, OWNER_VISIBILITY_ROWS };
