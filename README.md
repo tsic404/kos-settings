@@ -1,40 +1,65 @@
 # kos-settings
 
-KOS 系统应用项目：设置与成员扩展包 — 集群与节点设置、维护窗口、成员与角色入口。
+KOS 系统应用：设置、成员与角色。面向在 KOS 桌面上管理集群与节点设置、查看「账号与访问」的系统管理员和普通成员。
 
-- 设计：`tsic/kos-design` 仓的 `kos-settings/`（`01-scope.md`、`design/contracts.md` SETTINGS-C-36、`verification/criteria.md`）
-- 设计依据：`tsic/kos-design@96d119fe8e44c35b79f1d4a148cb7d5ffbaf0e2a`
-- 交付物：经 kos-sdk 打包的扩展包（KOSD-C-17、KOSD-C-18）；本产品是系统应用扩展，不是独立进程（KOSD ADR-033）
+- 交付形态：独立扩展包，经 kos-sdk 打包，装成系统组件；不是独立进程（KOSD ADR-033）。只贡献设置页与用户页，无对象类、控制器与能力。
+- 页面：面板页 `settings` 与 `users`，由 kosd 页面服务渲染；控制面已内置本产品的读取器，装载后随声明出现，停用或卸载后消失（KOSD-C-28、KOSD-C-124）。
+- 设计条款：内部设计仓 `tsic/kos-design` 的 `kos-settings/`（需访问权限；不是公开上手前提）。
 
 ## 边界
 
 - 设置项由扩展贡献，内核不硬编码（KOSD-C-23）；本仓的 `pkg/kossettings` 是这份声明的唯一来源。
 - 不提供未声明或未安装贡献的项（KOSD-F-16）：页面与设置项随系统组件出现与消失。
 - 不下发 kubeconfig 或服务账号令牌（KOSD-F-9）；产品只经控制面 API 读写，不持有集群凭据。
-- 用户页（SETTINGS-C-1）在本仓交付：成员与角色（数据库源）、应用可见性、应用与卷所有者（对象源）；维护窗口的项、入口与读写用例（`SETTINGS-TC-136`）在本仓交付，窗口外拒绝的边界由 kosd 的维护发起按 KOSD-C-65 判窗（`SETTINGS-TC-137`，用例落在 `tsic404/kosd`）。
+- 用户页（SETTINGS-C-1）在本仓交付：成员与角色（数据库源）、应用可见性、应用与卷所有者（对象源）；数据库不可用时给出原因。维护窗口的项、入口与读写用例在本仓交付（`SETTINGS-TC-136`）；窗口外拒绝由 kosd 的维护发起按 KOSD-C-65 判窗（`SETTINGS-TC-137` 的用例落在 `tsic404/kosd`）。
 
-## 包布局
+## 当前交付与限制
 
-| 路径 | 内容 | 契约 |
-|---|---|---|
-| `pkg/kossettings/declaration.go` | 设置项与设置页声明：集群组与节点组的项、来源类型、动作与不可修改原因 | SETTINGS-C-36、KOSD-C-18、KOSD-C-23 |
-| `pkg/kossettings/readings.go` | 设置页的读模型：按声明的来源类型读取当前值，容量与用量分开 | SETTINGS-C-36、SETTINGS-C-71、KOSD-C-53 |
-| `pkg/kossettings/users.go` | 用户页的读模型：成员与角色（数据库源）、应用可见性与所有者（对象源）；数据库不可用时给出原因 | SETTINGS-C-1、KOSD-C-53、KOSD-C-59、KOSD-C-60、KOSD-C-61 |
-| `assets/settings/` | 设置页前端资源：逐项渲染当前值、来源类型、入口与不可修改原因；未写入的可选项标为未配置；窄窗经分组导航逐组读取并可返回分组；维护入口只对 Owner 出现 | SETTINGS-C-36、KOSD-C-17、KOSD-C-59、SETTINGS-C-73、DASH-C-80 |
-| `assets/users/` | 用户页前端资源：三项逐项渲染当前值与来源类型，写入入口按角色与行所有者给出 | SETTINGS-C-1、KOSD-C-17、KOSD-C-59 |
-| `pkg/kossettings/manifest.go` | 同一份声明生成的 kos-sdk 清单：KOSD-C-18 的封闭字段集合 | SDK-C-3 |
-| `pkg/kossettings/package.go` | 经 kos-sdk 打包：清单、UI 资产与包摘要 | SDK-C-4、KOSD-C-17 |
-| `cmd/kos-settings-pack/` | 打包入口：写出扩展包与摘要 | KOSD-C-17 |
-| `tests/unit/` | 迁移后的单测：声明、集群与节点读模型、打包与资产、用户页、两个浏览器入口 | SETTINGS-AC-1、SETTINGS-AC-31、SETTINGS-AC-64、SETTINGS-AC-65、SETTINGS-AC-66、KOSD-AC-72 |
-| `tests/integration/` | 页壳角色裁剪、安装/卸载/重装与摘要门禁、设置域写后读回等需要进程组合的证据 | SETTINGS-AC-31、SETTINGS-AC-66、KOSD-AC-72 |
+- 设置页读取 20 项（集群组 9 项、节点组 11 项），逐项给出当前值、来源类型与不可修改原因；可分配容量与实测用量分列，用量在样本未覆盖全部节点时标为不可用并给出原因（SETTINGS-C-71）。
+- 设置页的写入声明：集群维护窗口的 action 绑在条目上（条目动作标识），节点维护的发起与恢复只在页级声明；这些声明都只对 Owner 生效。Member 与 Guest 没有可执行 entry，但投影仍保留条目上的 action 标识——标识不是可执行入口，页面也不能据此判定可用；直接调用由控制面按角色拒绝。
+- 用户页的写入按行投影 `writable` 与角色声明：账号与角色、所有者转移只对 Owner；应用可见性按行所有者（KOSD-C-59、KOSD-C-60），所属 Member 的行为 `writable: true`，非所属行与 Guest 为 `false`。这里说的是 API 投影与后端授权；当前桌面按行生成按钮时不检查 `writable`，按钮有无不能证明写权限，也不代表本仓静态资产里的逐行表单已在该桌面交付。
+- 未提供：认证、会话与角色判定、外部身份源（KOSD-NG-9）；这些由 kosd 的 authn/authz 承载。
 
-设置页是服务端数据投影（KOSD-C-22、KOSD-C-53）：页面外壳按声明的来源类型读取每一项，本仓提供声明、读模型与页面资源。
-前端资源位于 `assets/settings/`，按 `assets/<path>` 入包并计入摘要：`index.html` 是入口文档，`app.js` 读取页面投影并提交声明的写入，`render.js` 逐项渲染当前值、来源类型、入口与不可修改原因，`settings.css` 提供样式。
-窄窗（≤720px）把两组收成分组导航：列表列出投影里的每组与项数，进入一组只渲染该组，返回分组后重新进入仍读到同一次读取的当前值（SETTINGS-C-73、DASH-C-80）。未写入的可选项在行上标为未配置，不当作缺少数据。
-入口按投影裁剪：Owner 的投影带维护窗口写入与维护发起/恢复入口，Member 的投影不带任何 action 或 entry，页面因此只读且无入口（KOSD-C-59）。
-用户页（SETTINGS-C-1）由 `users` 页承接：`pkg/kossettings/users.go` 按声明的来源读取三项，前端资源位于 `assets/users/`，逐行渲染账号、可见性与所有者，并只对会话可写的行给出写入表单。
-用户页的写入入口按角色与行判定：账号与角色、所有者转移只由 Owner 写（KOSD-C-59、KOSD-C-60），页面只对 Owner 给出这两项的入口；应用可见性按行所有者判定（KOSD-C-59），Member 只在自己拥有的应用行看到入口，Guest 与其余行按只读显示。两项对象源都按会话的可见性谓词裁剪（KOSD-C-53）。
-可见性行的成员一栏每行一个登录名，登录名内的顿号、空格与逗号原样保留；回填与保存是同一个分隔符，逐名不变。
+## 前置
+
+- 打包与自测：Go（模块语言版本见 `go.mod`）、Node（前端模块语法检查与浏览器单测）、`make`。
+- 装载与查看页面：可用的 KOS 集群（kosd 控制面与桌面）和可登录账号；写维护窗口需要 Owner 角色，读节点用量需要节点对象与指标源。
+- 本仓不发布制品；包由下面的命令在本机构建。
+
+## 打包（本机实测）
+
+```sh
+make pack
+```
+
+输出 `dist/kos-settings.tar` 与 `dist/kos-settings.tar.digest`。2026-12-11 在本机实测：摘要 `sha256:cbb9de8bc86e144d75f4ee2ae7f92263b15f2496d3632e0f51e0b3315cff3115`。同一清单与资产总是产出同一结构与同一摘要。
+
+## 入口与观察终点
+
+E5 共通的包投递、组件创建、激活确认与清理只由 kosd 维护，唯一公开操作入口是 [kosd「扩展装载」](https://github.com/tsic404/kosd/blob/main/README.md#扩展装载)。本页不复制这些步骤：按该指南核对适用的 kosd、桌面与本应用制品版本、依赖和包摘要，只在已授权、隔离且可复位的测试集群操作；没有同版安全步骤、授权或环境前置时停止装载与删除，并记录缺项与未执行步骤。
+
+本应用制品与前置：
+
+- 制品：`make pack` 输出 `dist/kos-settings.tar` 与 `.digest`，摘要 `sha256:cbb9de8bc86e144d75f4ee2ae7f92263b15f2496d3632e0f51e0b3315cff3115`（2026-12-11 本机打包器输出，供核对制品）。
+- 依赖与适用版本：kosd 控制面页面服务与内置读取器、桌面；目标框架范围 `>=1.0 <2.0`。
+- 角色与样本：Owner（维护窗口写入、节点维护）、Member、Guest；两条所有权不同的合成应用；带指标源的合成节点。
+- 桌面入口：「系统设置」与「用户」两个面板，入口 origin 由部署映射。
+
+装载后按以下路径观察：
+
+1. 打开「系统设置」面板：集群与节点两组逐项显示当前值、来源类型与不可修改原因；未写入的维护窗口项明确显示未配置。
+2. 只用只读身份核对：同会话读取 `GET /api/v1/pages/settings`，Member 与 Guest 的投影没有可执行 entry，但仍可能保留条目上的 action 标识；标识不等于入口。Owner 的投影含维护窗口与节点维护的动作声明：当前桌面会为维护窗口条目渲染「修改」控件（UI 控件不等于后端授权），页级节点维护的发起/恢复没有对应按钮。只读路径不保存维护窗口。
+3. 打开「用户」面板：成员与角色、应用可见性、应用与卷所有者三项逐项显示来源。`writable` 用同会话 `GET /api/v1/pages/users` 核对：两条可见且所有权不同的合成应用，所属行为 `true`、非所属行为 `false`。当前桌面按钮生成不看 `writable`，只用投影核对写权限，不提交写入。
+4. 缺指标的行标为不可用并给出原因；实测用量在样本未覆盖全部节点时标为不可用，不显示零用量。
+
+贡献退场（停用或卸载后页面与入口撤下）由 kosd 指南的恢复与清理负责，本页只陈述预期可观察结果，不复述步骤。
+
+**已验证**：2026-12-11 该包档案通过当前控制面的包校验（`extension.Read` 与 `Package.Verify`，标识与摘要一致）；未在集群装载。
+
+**未验证**：真实集群的装载、页面观察与贡献退场未执行。缺前置：已授权的隔离测试集群（kosd 控制面与桌面）、控制面读取包目录与创建 `SystemComponent` 的权限、Owner 与 Member 测试账号、合成应用与带指标源的节点数据。本环境只有 `kubectl` 而无集群上下文；不以静态页壳、投影或单测代替该终点。
+## 只读安全路径
+
+设置页与用户页都不在只读路径写入：设置页的写入口只有 Owner 的维护窗口，用户页的写入按 `writable` 投影与角色声明。当前桌面按通用 renderer 渲染，未使用 `row.writable`，所以核对只读行为只看投影的值、来源与原因，不依赖本仓静态资产里的逐行表单。Guest 对两页都只读；页面不持有集群凭据，直接写请求由控制面按角色拒绝。
 
 ## 构建与测试
 
@@ -42,17 +67,16 @@ KOS 系统应用项目：设置与成员扩展包 — 集群与节点设置、�
 make lint        # gofmt 检查 + go vet + 前端模块语法检查
 make test        # 单测（Go 与 Node）
 make coverage    # 覆盖率门禁：Go 语句 + Node 行，缺源即失败
-make integration # 需要页壳/装配的契约用例
-make pack        # 写出 dist/kos-settings.tar 与 dist/kos-settings.tar.digest
+make integration # 需要页壳或装配的契约用例
 ```
 
-`make pack` 读 `assets/`（缺失即无 UI 资产）、校验声明、生成包与 `sha256:<hex>` 摘要；同一清单与资产总是产出同一结构与同一摘要。
+## 文档
 
-## 声明要点
+- [参考：包布局与声明要点](docs/reference.md)
 
-- 设置贡献一项：集群级维护窗口（集群作用域、用户写者、可修改），写入口为 `/api/v1/settings/cluster-maintenance-window`（SETTINGS-C-72）。
-- 维护窗口的值是一周内允许发起维护的时段，写作 `<周几> HH:MM-HH:MM`（UTC），多个时段以逗号分隔，例如 `Sun 02:00-04:00,Wed 01:00-02:30`；未写入时值为空，维护发起不设时间限制。
-- 设置页 20 项：集群组 9 项、节点组 11 项，逐项一个来源类型（object / computed / database / metric / read）。
-- 可分配容量与实测用量是两项：容量读节点对象，用量读指标源；用量仅在样本覆盖全部节点时给出，其余状态标为不可用并给出原因（SETTINGS-C-71）。
-- 节点级配置（资源预留等）不在对象模型内，列为不可修改项并给出原因。
-- 维护发起与恢复入口只对 Owner 出现（KOSD-C-59）。
+## 兼容旧链接
+
+以下章节的内容已迁入本仓文档；原锚点保留在此，存量链接可继续定位到新章节。
+
+- <a id="包布局"></a>[包布局](docs/reference.md#包布局)
+- <a id="声明要点"></a>[声明要点](docs/reference.md#声明要点)
