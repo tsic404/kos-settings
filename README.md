@@ -24,7 +24,7 @@ KOS 系统应用：设置、成员与角色。面向在 KOS 桌面上管理集�
 
 - 打包与自测：Go（模块语言版本见 `go.mod`）、Node（前端模块语法检查与浏览器单测）、`make`。
 - 装载与查看页面：可用的 KOS 集群（kosd 控制面与桌面）和可登录账号；写维护窗口需要 Owner 角色，读节点用量需要节点对象与指标源。
-- 本仓不发布制品；包由下面的命令在本机构建。
+- 包由下面的命令在本机构建；合入 `main` 或推送 `v*` 标签后，CI 的 `publish` 作业把同一包与 `.digest` 发布到 `ghcr.io/tsic404/kos-settings`（标签 `main`、`sha-<提交短码>` 或标签名），可用 `oras pull ghcr.io/tsic404/kos-settings:<tag>` 取回。
 
 ## 打包（本机实测）
 
